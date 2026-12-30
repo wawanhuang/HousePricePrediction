@@ -1,93 +1,91 @@
-# **Housing Price Prediction Model**
+# Housing Price Prediction
 
-## **Project Overview**
+Compares five regression models that estimate a house's price from its size, rooms, neighborhood and year built.
 
-This project aims to develop a predictive model for estimating housing prices. The model leverages multiple regression techniques to predict house prices based on various features such as square footage, the number of bedrooms, the number of bathrooms, the neighborhood, and the year the house was built. The model's effectiveness is evaluated using the **Root Mean Squared Error (RMSE)** metric, a standard for measuring the differences between predicted and actual values in regression models.
+**Result:** a tuned support vector regressor (SVR) performed best, with an RMSE of 49,540 and an R² of 0.58 on held-out test data. Always guessing the average price gives an RMSE of 76,054.
 
-## **Project Background**
+Demo: [Hugging Face Space](https://huggingface.co/spaces/kurniawanew/HousePricePrediction) (it may need a restart after inactivity)
 
-Accurate estimation of property prices is crucial for homeowners, real estate developers, and investors. By predicting house prices based on historical data and various features of a property, stakeholders can make informed decisions regarding property investments, sales, and purchases. This project focuses on using regression models to predict house prices, providing a valuable tool for the real estate industry.
+## Data
 
-## **Dataset**
+Source: [Housing Price Prediction Data on Kaggle](https://www.kaggle.com/datasets/muhammadbinimran/housing-price-prediction-data/data)
 
-### **Source**
+The file has 50,000 rows. The 22 rows with a negative price were removed, which leaves 49,978. There were no duplicates.
 
-The dataset used for this project is sourced from Kaggle, available at the following link: [Housing Price Prediction Data](https://www.kaggle.com/datasets/muhammadbinimran/housing-price-prediction-data/data).
+| Column                  | Meaning                                     |
+| ----------------------- | ------------------------------------------- |
+| `SquareFeet`            | Floor area (renamed `Area` in the notebook) |
+| `Bedrooms`, `Bathrooms` | Number of rooms                             |
+| `Neighborhood`          | Rural, Suburb or Urban                      |
+| `YearBuilt`             | Year of construction                        |
+| `Price`                 | Target                                      |
 
-### **Features**
+## What drives price
 
-The dataset includes the following features:
+| Feature    | Correlation with price |
+| ---------- | ---------------------- |
+| Floor area | 0.75                   |
+| Bedrooms   | 0.07                   |
+| Bathrooms  | 0.03                   |
+| Year built | -0.00                  |
 
-- **SquareFeet**: The total area of the house in square feet.
-- **Bedrooms**: The number of bedrooms in the house.
-- **Bathrooms**: The number of bathrooms/restrooms/washrooms in the house.
-- **Neighborhood**: The area or neighborhood where the house is located.
-- **YearBuilt**: The year in which the house was built.
-- **Price**: The selling price of the house (target variable).
+Floor area carries nearly all of the signal. Average prices differ by less than 2% between neighborhoods.
 
-## **Model Development**
+## Method
 
-### **Libraries Used**
+1. Hold out 30% of the data as a test set.
+2. Cap numeric features at the 5th and 95th percentiles, then scale them to 0-1.
+3. One-hot encode the neighborhood.
+4. Keep all preprocessing inside a scikit-learn pipeline, so each fold is processed separately.
+5. Compare five models with default settings, using 3-fold cross-validation on the training set.
+6. Tune the best one with a grid search, then score it once on the test set.
 
-The following Python libraries are utilized in the project:
+## Results
 
-- **pandas**: For data manipulation and analysis.
-- **numpy**: For numerical computations.
-- **plotly.express**: For data visualization.
-- **xgboost**: For implementing the XGBoost regression model.
-- **scikit-learn**: For machine learning models, preprocessing, and evaluation metrics.
-- **feature_engine**: For handling outliers and feature engineering.
+| Model          | Cross-validated RMSE (training set) |
+| -------------- | ----------------------------------- |
+| **SVR, tuned** | **50,006**                          |
+| SVR            | 50,242                              |
+| XGBoost        | 51,883                              |
+| Random forest  | 53,345                              |
+| KNN            | 54,581                              |
+| Decision tree  | 72,580                              |
 
-### **Data Preprocessing**
+| Final test (14,994 houses)     | RMSE       | R²       |
+| ------------------------------ | ---------- | -------- |
+| **SVR, tuned**                 | **49,540** | **0.58** |
+| Always guess the average price | 76,054     | 0.00     |
 
-Before training the models, the dataset undergoes various preprocessing steps:
+Best settings: `C=10`, `epsilon=0.1`, `kernel="linear"`.
 
-- **Outlier Treatment**: Winsorization is used to limit extreme values to reduce the effect of possible outliers.
-- **Scaling**: MinMaxScaler is applied to normalize the feature values.
-- **One-Hot Encoding**: Categorical variables, such as `Neighborhood`, are encoded using one-hot encoding.
+The best kernel was linear, and tuning improved the error by less than 1%. This suggests that a mostly linear relationship with floor area explains what these features can explain.
 
-### **Models Used**
+## Limitations
 
-Several regression models are employed to predict house prices:
+- About 42% of the variation in price is not explained by these features.
+- Location is reduced to three broad categories. The house's condition and exact address are not included.
+- The negative prices and very even distribution of floor area suggest the data may be synthetic, so the model should not be used to value real houses.
 
-1. **Support Vector Regressor (SVR)**
-2. **K-Neighbors Regressor**
-3. **Decision Tree Regressor**
-4. **Random Forest Regressor**
-5. **Gradient Boosting Regressor**
-6. **XGBoost Regressor**
+## Files
 
-### **Model Evaluation**
+| File                        | Purpose                              |
+| --------------------------- | ------------------------------------ |
+| `P1M2_wawan.ipynb`          | Exploration, training and evaluation |
+| `P1M2_wawan_inf.ipynb`      | Prediction on a new house            |
+| `housing_price_dataset.csv` | Dataset                              |
+| `url.txt`                   | Links to the dataset and demo        |
 
-The models are evaluated using the following metrics:
+## Run it
 
-- **RMSE (Root Mean Squared Error)**: Measures the average magnitude of the error between predicted and actual values.
-- **R² Score**: Indicates the proportion of variance in the dependent variable that is predictable from the independent variables.
+```bash
+git clone https://github.com/wawanhuang/HousePricePrediction.git
+cd HousePricePrediction
+pip install pandas numpy plotly scikit-learn xgboost feature-engine notebook
+jupyter notebook P1M2_wawan.ipynb
+```
 
-## **Results and Conclusion**
+The training notebook takes several minutes and saves `SVR_best_model.pkl`. Run it before the inference notebook.
 
-The model that performs the best in predicting house prices is identified based on the RMSE and R² scores. The results indicate that the **XGBoost Regressor** provides the highest accuracy with an optimal balance between bias and variance.
+## Credits
 
-### **Key Insights**
-
-- **Square Footage**: Larger homes generally have higher prices.
-- **Bedrooms and Bathrooms**: These features contribute significantly to the house price, but their impact varies based on the neighborhood and year built.
-- **Neighborhood**: The location plays a crucial role in determining the house price, with some neighborhoods being more desirable and thus more expensive.
-
-## **Recommendations**
-
-- **Model Deployment**: The best-performing model can be deployed as a web service or integrated into a real estate application to provide real-time price estimates.
-- **Feature Engineering**: Further feature engineering, such as the inclusion of additional variables (e.g., proximity to schools, parks, or commercial areas), could improve the model's accuracy.
-- **Regular Updates**: The model should be regularly updated with new data to maintain its predictive accuracy, especially in rapidly changing real estate markets.
-
-## **Try It Out**
-
-You can try the Housing Price Prediction model live [here](https://huggingface.co/spaces/kurniawanew/HousePricePrediction) on Hugging Face Spaces.
-
-## **How to Run the Project**
-
-1. **Clone the Repository**: Download the notebook and associated files.
-2. **Install Dependencies**: Install the required Python libraries using `pip install -r requirements.txt`.
-3. **Run the Notebook**: Open the Jupyter notebook and execute the cells to preprocess the data, train the models, and evaluate the results.
-
-This project was developed as part of the Data Science program at Hacktiv8. Special thanks to mentors and colleagues for their guidance and support.
+Individual assignment for the Hacktiv8 Data Science program, 2024. Evaluation code corrected in December 2026 with help from an AI assistant.
